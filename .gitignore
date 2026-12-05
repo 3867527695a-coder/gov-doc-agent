@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.idea/
+.env
+data/.index/
+*.log
+
+# 虚拟环境
+.venv/
+venv/
+
+# Windows 保留名误产生的文件，git 无法索引
+NUL
+desktop.ini
+Thumbs.db

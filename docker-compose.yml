@@ -1,0 +1,50 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: govdoc-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gov_doc
+    ports:
+      - "5433:5432"          # 宿主 5433，避开本机已占用的 5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gov_doc"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: govdoc-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # 默认本地 Ollama；要用云端 API 时，在项目 .env 里写 LLM_PROVIDER=openai 等，compose 会自动读取
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      # 容器内通过 host.docker.internal 访问宿主机上的 Ollama（固定值，别用宿主 .env 里的 127.0.0.1）
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-llama3.1:latest}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-quentinz/bge-small-zh-v1.5}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      VECTOR_BACKEND: pgvector
+      HITL_ENABLED: ${HITL_ENABLED:-1}
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/gov_doc
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
